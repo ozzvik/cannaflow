@@ -4245,7 +4245,6 @@ async function onLogin(user){
   if(avatarEl) avatarEl.innerHTML=avatarImg(user.email,28);
   render();
   updateInboxBadge();
-  ensureWeeklyCountTask();
   requestPushPermission();
   scheduleDailyCheck();
   setTimeout(()=>tutStart(),800);
@@ -4267,6 +4266,14 @@ async function onLogin(user){
 }
 
 // ── LOAD / SAVE ──
+// עותק חד-פעמי של מפת האמהות במכשיר, לפני שהמפה מהענן מחליפה אותה בפעם הראשונה
+function keepLocalMothersCopy(remote){
+  try{
+    if(!remote.mothersMap||!S.mothersMap||localStorage.getItem('cf_mothers_before_cloud')) return;
+    if(JSON.stringify(remote.mothersMap)===JSON.stringify(S.mothersMap)) return;
+    localStorage.setItem('cf_mothers_before_cloud',JSON.stringify({at:new Date().toISOString(),mothersMap:S.mothersMap,motherRegistry:S.motherRegistry}));
+  }catch(e){console.warn('mothers copy failed:',e);}
+}
 async function loadFromDB(retryCount=0){
   try{
     const{data,error}=await _sb.from('shared_state').select('*').eq('key','main').single();
@@ -4306,11 +4313,17 @@ async function loadFromDB(retryCount=0){
         S.invMaterials=remote.invMaterials||S.invMaterials||[];
         S._invTargets=remote._invTargets||S._invTargets||{};
         S._invMeta=remote._invMeta||S._invMeta||{};
+        keepLocalMothersCopy(remote);
+        S.mothersMap=remote.mothersMap||S.mothersMap;
+        S.motherRegistry=remote.motherRegistry||S.motherRegistry;
         S.view=currentView||'gantt';
         S.df='all';
         _lastKnownTaskCount=S.tasks.length;
         _svLocal();render();
         syncDot('ok');
+        // רק אחרי שהענן נטען — אחרת נתונים ישנים מהמכשיר נשמרים או מגובים במקומו
+        ensureWeeklyCountTask();render();
+        autoDriveBackup();
         return;
       }
     }
@@ -7417,6 +7430,7 @@ async function backupToGoogleDrive(silent){
 
 // גיבוי אוטומטי לדרייב פעם ביום
 function autoDriveBackup(){
+  if(!_sbUser) return; // בלי משתמש מחובר אלה נתוני ברירת מחדל
   const today=new Date().toISOString().split('T')[0];
   const last=localStorage.getItem('lastDriveBackupDay');
   if(last===today) return;
@@ -7427,7 +7441,6 @@ function autoDriveBackup(){
 
 // הפעל גיבוי אוטומטי לדרייב כל שעה (יעשה רק פעם ביום)
 setInterval(autoDriveBackup,60*60*1000);
-setTimeout(autoDriveBackup,5000);
 
 // הורדה ידנית מיידית לקובץ JSON
 function downloadBackupNow(){
