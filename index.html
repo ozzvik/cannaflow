@@ -1186,7 +1186,18 @@ function loadS(){
   }catch(e){}
   return defS();
 }
-function _svLocal(){localStorage.setItem('cf7',JSON.stringify(S));}
+// שמירה מקומית. אם האחסון מלא — מוחק גיבויים מקומיים ישנים ומנסה שוב. לעולם לא זורק, כדי שהשמירה לענן תמשיך
+function _svLocal(){
+  const json=JSON.stringify(S);
+  for(;;){
+    try{localStorage.setItem('cf7',json);return true;}
+    catch(e){
+      const oldest=Object.keys(localStorage).filter(k=>k.startsWith('autoBackup_')).sort()[0];
+      if(!oldest){console.warn('local save failed:',e);return false;}
+      localStorage.removeItem(oldest);
+    }
+  }
+}
 
 // ═══════════════════════════════════════
 //  DATE UTILS
